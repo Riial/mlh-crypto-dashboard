@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crypto Market Dashboard — Top 25 by Market Cap</title>
+<meta name="description" content="A single-file crypto market dashboard powered by the public CoinGecko API. No API key, no dependencies.">
+<style>
+  :root{
+    --bg:#0b0e14;
+    --bg-2:#0f141f;
+    --panel:#131a29;
+    --panel-2:#172033;
+    --border:#232e45;
+    --border-soft:#1b2438;
+    --text:#e8ecf4;
+    --muted:#94a3b8;
+    --muted-2:#64748b;
+    --accent:#f5b544;
+    --accent-2:#38bdf8;
+    --green:#22c55e;
+    --green-bg:rgba(34,197,94,.12);
+    --red:#f43f5e;
+    --red-bg:rgba(244,63,94,.12);
+    --amber:#f59e0b;
+    --amber-bg:rgba(245,158,11,.14);
+    --radius:14px;
+    --shadow:0 10px 30px rgba(0,0,0,.35);
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{color-scheme:dark}
+  body{
+    margin:0;
+    font-family:var(--sans);
+    background:
+      radial-gradient(900px 420px at 85% -10%, rgba(56,189,248,.14), transparent 60%),
+      radial-gradient(800px 400px at 0% -10%, rgba(245,181,68,.12), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    line-height:1.5;
+    min-height:100vh;
+  }
+  a{color:var(--accent-2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1120px;margin:0 auto;padding:28px 18px 40px}
+
+  /* Header */
+  header.top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+  .brand{display:flex;gap:14px;align-items:center;min-width:260px}
+  .logo{
+    width:48px;height:48px;border-radius:12px;flex:0 0 auto;
+    background:linear-gradient(135deg,var(--accent),#f97316);
+    display:grid;place-items:center;font-size:24px;font-weight:800;color:#111827;
+    box-shadow:var(--shadow);
+  }
+  h1{font-size:26px;line-height:1.15;margin:0;letter-spacing:-.02em}
+  .subtitle{color:var(--muted);font-size:14px;margin:4px 0 0}
+  .live-box{
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:10px 14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;
+  }
+  .live-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(34,197,94,.18);flex:0 0 auto}
+  .live-dot.paused{background:var(--amber);box-shadow:0 0 0 4px rgba(245,158,11,.18)}
+  .live-dot.error{background:var(--red);box-shadow:0 0 0 4px rgba(244,63,94,.18)}
+  .live-meta{font-size:13px;color:var(--muted)}
+  .live-meta strong{color:var(--text);font-weight:600}
+  .countdown{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .countdown b{color:var(--text);font-weight:600}
+
+  /* Stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 16px}
+  .stat{background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--radius);padding:14px 16px}
+  .stat .label{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-2);margin:0 0 6px}
+  .stat .value{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0;font-family:var(--mono)}
+  .stat .hint{font-size:12px;color:var(--muted);margin:4px 0 0}
+
+  /* Controls */
+  .controls{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:12px;margin-bottom:14px;
+  }
+  .search{position:relative;flex:1 1 260px;max-width:420px}
+  .search input{
+    width:100%;padding:10px 12px 10px 36px;border-radius:10px;border:1px solid var(--border);
+    background:var(--bg-2);color:var(--text);font-size:14px;outline:none;
+  }
+  .search input:focus{border-color:var(--accent-2);box-shadow:0 0 0 3px rgba(56,189,248,.18)}
+  .search .icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted-2);font-size:15px;pointer-events:none}
+  .sort-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .sort-group .sort-label{font-size:12px;color:var(--muted-2);text-transform:uppercase;letter-spacing:.06em;margin-right:2px}
+  button{
+    font-family:var(--sans);cursor:pointer;border:1px solid var(--border);background:var(--panel-2);
+    color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:600;
+  }
+  button:hover{border-color:#33415e;background:#1b2740}
+  button:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
+  button.active{background:var(--accent);border-color:var(--accent);color:#111827}
+  button.primary{background:var(--accent-2);border-color:var(--accent-2);color:#082f49}
+  button.primary:hover{background:#7dd3fc}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  .result-count{font-size:13px;color:var(--muted);width:100%}
+  .result-count strong{color:var(--text)}
+
+  /* Banner */
+  .banner{
+    display:none;border-radius:var(--radius);padding:14px 16px;margin-bottom:14px;
+    border:1px solid rgba(245,158,11,.45);background:var(--amber-bg);color:#fde68a;
+  }
+  .banner.show{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+  .banner.error{border-color:rgba(244,63,94,.5);background:var(--red-bg);color:#fecdd3}
+  .banner p{margin:0;font-size:14px;max-width:760px}
+  .banner p strong{color:#fff}
+  .banner .banner-actions{display:flex;gap:8px;flex:0 0 auto}
+
+  /* Table */
+  .table-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+  .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{width:100%;border-collapse:collapse;min-width:820px}
+  thead th{
+    text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-2);
+    padding:12px 14px;border-bottom:1px solid var(--border);background:var(--bg-2);white-space:nowrap;
+  }
+  thead th.num, tbody td.num{text-align:right}
+  thead th.sortable{cursor:pointer;user-select:none}
+  thead th.sortable:hover{color:var(--text)}
+  thead th .arrow{font-size:11px;margin-left:4px;color:var(--accent)}
+  tbody td{padding:12px 14px;border-bottom:1px solid var(--border-soft);vertical-align:middle;white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:rgba(56,189,248,.045)}
+  .rank{color:var(--muted);font-family:var(--mono);font-size:14px}
+  .coin{display:flex;align-items:center;gap:11px;min-width:190px}
+  .coin img{width:30px;height:30px;border-radius:50%;background:#fff;flex:0 0 auto}
+  .coin .name{font-weight:700;font-size:15px;line-height:1.2}
+  .coin .symbol{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  .price{font-family:var(--mono);font-size:14px;font-weight:600}
+  .mcap{font-family:var(--mono);font-size:14px;color:#cbd5e1}
+  .change{
+    display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:13px;font-weight:700;
+    padding:4px 8px;border-radius:999px;
+  }
+  .change.up{color:var(--green);background:var(--green-bg)}
+  .change.down{color:var(--red);background:var(--red-bg)}
+  .change.flat{color:var(--muted);background:rgba(148,163,184,.12)}
+  .spark{display:block}
+  .spark-wrap{display:flex;flex-direction:column;gap:2px;align-items:flex-end}
+  .spark-label{font-size:11px;color:var(--muted-2);font-family:var(--mono)}
+
+  /* Skeleton + states */
+  .skeleton-row td{padding:14px}
+  .sk{height:16px;border-radius:6px;background:linear-gradient(90deg,#1b2438 25%,#26334f 50%,#1b2438 75%);background-size:200% 100%;animation:shimmer 1.3s infinite}
+  @keyframes shimmer{to{background-position:-200% 0}}
+  .empty,.loading-note{padding:34px 20px;text-align:center;color:var(--muted)}
+  .empty h2,.loading-note h2{color:var(--text);font-size:18px;margin:0 0 8px}
+  .empty p,.loading-note p{margin:0 auto 14px;max-width:520px;font-size:14px}
+  .spinner{
+    width:34px;height:34px;border-radius:50%;margin:0 auto 14px;
+    border:3px solid var(--border);border-top-color:var(--accent-2);animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .updating{font-size:12px;color:var(--accent-2)}
+
+  footer{margin-top:18px;color:var(--muted-2);font-size:13px;display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between}
+  footer p{margin:0}
+
+  /* Mobile: rows become cards */
+  @media (max-width:760px){
+    .wrap{padding:20px 12px 32px}
+    h1{font-size:22px}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .stat .value{font-size:17px}
+    .search{max-width:none}
+    table{min-width:0}
+    thead{display:none}
+    tbody tr{
+      display:grid;grid-template-columns:1fr auto;gap:4px 12px;
+      padding:14px;border-bottom:1px solid var(--border-soft);
+    }
+    tbody td{border-bottom:none;padding:2px 0;white-space:normal}
+    tbody td.cell-rank{display:none}
+    tbody td.cell-coin{grid-column:1}
+    tbody td.cell-price{grid-column:2;text-align:right;align-self:center}
+    tbody td.cell-change{grid-column:1}
+    tbody td.cell-change::before{content:"24h ";color:var(--muted-2);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+    tbody td.cell-mcap{grid-column:2;text-align:right}
+    tbody td.cell-mcap::before{content:"MCap ";color:var(--muted-2);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+    tbody td.cell-spark{grid-column:1 / -1}
+    .spark-wrap{align-items:flex-start}
+    .spark{width:100%;height:44px}
+    .live-box{width:100%}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .sk,.spinner{animation:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">₿</div>
+      <div>
+        <h1>Crypto Market Dashboard</h1>
+        <p class="subtitle">Top 25 coins by market cap · prices in USD · 7-day sparkline</p>
+      </div>
+    </div>
+    <div class="live-box" aria-live="polite">
+      <span class="live-dot" id="liveDot" aria-hidden="true"></span>
+      <span class="live-meta" id="liveMeta">Loading market data…</span>
+      <span class="countdown" id="countdown" title="Auto-refresh countdown"></span>
+      <button type="button" class="primary" id="refreshBtn">↻ Refresh now</button>
+    </div>
+  </header>
+
+  <section class="stats" aria-label="Market summary">
+    <div class="stat">
+      <p class="label">Top-25 market cap</p>
+      <p class="value" id="statMcap">—</p>
+      <p class="hint">Combined, USD</p>
+    </div>
+    <div class="stat">
+      <p class="label">Average 24h change</p>
+      <p class="value" id="statAvg">—</p>
+      <p class="hint">Across the top 25</p>
+    </div>
+    <div class="stat">
+      <p class="label">Gainers (24h)</p>
+      <p class="value" id="statGainers">—</p>
+      <p class="hint">Coins up in 24h</p>
+    </div>
+    <div class="stat">
+      <p class="label">BTC share of top 25</p>
+      <p class="value" id="statBtc">—</p>
+      <p class="hint">BTC mcap ÷ top-25 mcap</p>
+    </div>
+  </section>
+
+  <div class="banner" id="banner" role="alert">
+    <p id="bannerText"></p>
+    <div class="banner-actions">
+      <button type="button" class="primary" id="retryBtn">Retry</button>
+      <button type="button" id="dismissBtn">Dismiss</button>
+    </div>
+  </div>
+
+  <section class="controls" aria-label="Search and sort controls">
+    <div class="search">
+      <span class="icon" aria-hidden="true">🔍</span>
+      <input type="search" id="searchInput" placeholder="Search by name or symbol — e.g. bitcoin, ETH, sol…" aria-label="Search coins by name or symbol" autocomplete="off">
+    </div>
+    <div class="sort-group" role="group" aria-label="Sort options">
+      <span class="sort-label">Sort</span>
+      <button type="button" data-sort="rank" class="active">Rank</button>
+      <button type="button" data-sort="price">Price</button>
+      <button type="button" data-sort="change">24h %</button>
+      <button type="button" data-sort="mcap">Market cap</button>
+    </div>
+    <p class="result-count" id="resultCount">Showing <strong>0</strong> coins</p>
+  </section>
+
+  <main class="table-card">
+    <div class="table-scroll">
+      <table aria-label="Top 25 cryptocurrencies by market cap">
+        <thead>
+          <tr>
+            <th class="sortable" data-sort="rank" scope="col">#<span class="arrow" data-arrow="rank"></span></th>
+            <th scope="col">Coin</th>
+            <th class="num sortable" data-sort="price" scope="col">Price (USD)<span class="arrow" data-arrow="price"></span></th>
+            <th class="num sortable" data-sort="change" scope="col">24h %<span class="arrow" data-arrow="change"></span></th>
+            <th class="num sortable" data-sort="mcap" scope="col">Market cap<span class="arrow" data-arrow="mcap"></span></th>
+            <th class="num" scope="col">Last 7 days</th>
+          </tr>
+        </thead>
+        <tbody id="coinBody"></tbody>
+      </table>
+    </div>
+    <div id="stateArea"></div>
+  </main>
+
+  <footer>
+    <p>Data source: <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a> public API · No API key required · Refreshes every 60s (pauses in background tabs)</p>
+    <p>Built as a single HTML file — no dependencies, no tracking.</p>
+  </footer>
+
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   Crypto Market Dashboard
+   Data: CoinGecko public API (no key)
+   Endpoint: /api/v3/coins/markets
+   ============================================================ */
+
+var API_URL = "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=25&page=1&sparkline=true&price_change_percentage=24h";
+var REFRESH_SECONDS = 60;
+
+var state = {
+  coins: [],          // last good data (never cleared on error)
+  query: "",
+  sortKey: "rank",    // rank | price | change | mcap
+  sortDir: 1,         // 1 = ascending for rank, -1 handled per-key below
+  lastUpdated: null,  // Date of last successful fetch
+  countdown: REFRESH_SECONDS,
+  timer: null,
+  fetching: false,
+  hasLoadedOnce: false
+};
+
+/* ---------- DOM refs ---------- */
+var els = {
+  body: document.getElementById("coinBody"),
+  stateArea: document.getElementById("stateArea"),
+  search: document.getElementById("searchInput"),
+  refreshBtn: document.getElementById("refreshBtn"),
+  retryBtn: document.getElementById("retryBtn"),
+  dismissBtn: document.getElementById("dismissBtn"),
+  banner: document.getElementById("banner"),
+  bannerText: document.getElementById("bannerText"),
+  liveDot: document.getElementById("liveDot"),
+  liveMeta: document.getElementById("liveMeta"),
+  countdown: document.getElementById("countdown"),
+  resultCount: document.getElementById("resultCount"),
+  statMcap: document.getElementById("statMcap"),
+  statAvg: document.getElementById("statAvg"),
+  statGainers: document.getElementById("statGainers"),
+  statBtc: document.getElementById("statBtc")
+};
+
+/* ---------- Formatting (Intl.NumberFormat) ---------- */
+var compactUSD = new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2
+});
+
+function formatPrice(value) {
+  if (value === null || value === undefined || isNaN(value)) return "—";
+  var digits;
+  if (value >= 1000) digits = 2;
+  else if (value >= 1) digits = 4;
+  else if (value >= 0.01) digits = 6;
+  else digits = 8;
+  return new Intl.NumberFormat("en-US", {
+    style: "currency", currency: "USD",
+    minimumFractionDigits: 2, maximumFractionDigits: digits
+  }).format(value);
+}
+
+function formatMcap(value) {
+  if (value === null || value === undefined || isNaN(value)) return "—";
+  return compactUSD.format(value);
+}
+
+function formatChange(value) {
+  if (value === null || value === undefined || isNaN(value)) return "—";
+  var sign = value > 0 ? "+" : "";
+  return sign + value.toFixed(2) + "%";
+}
+
+function formatTime(date) {
+  return new Intl.DateTimeFormat("en-US", {
+    hour: "2-digit", minute: "2-digit", second: "2-digit"
+  }).format(date);
+}
+
+function escapeHtml(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+/* ---------- Sparkline (canvas) ---------- */
+function drawSparkline(canvas, prices, trendUp) {
+  if (!canvas || !prices || prices.length < 2) return;
+  var dpr = window.devicePixelRatio || 1;
+  var cssW = canvas.clientWidth || 120;
+  var cssH = canvas.clientHeight || 36;
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  var ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  var min = Math.min.apply(null, prices);
+  var max = Math.max.apply(null, prices);
+  var range = (max - min) || 1;
+  var pad = 3;
+  var stepX = (cssW - pad * 2) / (prices.length - 1);
+
+  function pointAt(i) {
+    var x = pad + i * stepX;
+    var y = pad + (1 - (prices[i] - min) / range) * (cssH - pad * 2);
+    return [x, y];
+  }
+
+  var color = trendUp ? "#22c55e" : "#f43f5e";
+
+  // Soft area fill under the line
+  ctx.beginPath();
+  var first = pointAt(0);
+  ctx.moveTo(first[0], first[1]);
+  for (var i = 1; i < prices.length; i++) {
+    var p = pointAt(i);
+    ctx.lineTo(p[0], p[1]);
+  }
+  ctx.lineTo(cssW - pad, cssH);
+  ctx.lineTo(pad, cssH);
+  ctx.closePath();
+  ctx.fillStyle = trendUp ? "rgba(34,197,94,.14)" : "rgba(244,63,94,.14)";
+  ctx.fill();
+
+  // Line
+  ctx.beginPath();
+  ctx.moveTo(first[0], first[1]);
+  for (var j = 1; j < prices.length; j++) {
+    var q = pointAt(j);
+    ctx.lineTo(q[0], q[1]);
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.8;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.stroke();
+
+  // End dot
+  var last = pointAt(prices.length - 1);
+  ctx.beginPath();
+  ctx.arc(last[0], last[1], 2.4, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function sevenDayChange(prices) {
+  if (!prices || prices.length < 2 || !prices[0]) return null;
+  return ((prices[prices.length - 1] - prices[0]) / prices[0]) * 100;
+}
+
+/* ---------- Sorting + filtering ---------- */
+function sortValue(coin, key) {
+  if (key === "price") return coin.current_price == null ? -Infinity : coin.current_price;
+  if (key === "change") return coin.price_change_percentage_24h == null ? -Infinity : coin.price_change_percentage_24h;
+  if (key === "mcap") return coin.market_cap == null ? -Infinity : coin.market_cap;
+  return coin.market_cap_rank == null ? Infinity : coin.market_cap_rank; // rank
+}
+
+function visibleCoins() {
+  var q = state.query.trim().toLowerCase();
+  var list = state.coins.filter(function (c) {
+    if (!q) return true;
+    return (c.name || "").toLowerCase().indexOf(q) !== -1 ||
+           (c.symbol || "").toLowerCase().indexOf(q) !== -1;
+  });
+  var dir = state.sortDir;
+  list = list.slice().sort(function (a, b) {
+    return (sortValue(a, state.sortKey) - sortValue(b, state.sortKey)) * dir;
+  });
+  return list;
+}
+
+function setSort(key) {
+  if (state.sortKey === key) {
+    state.sortDir = state.sortDir * -1;
+  } else {
+    state.sortKey = key;
+    // Sensible defaults: rank ascending, everything else descending
+    state.sortDir = (key === "rank") ? 1 : -1;
+  }
+  render();
+}
+
+function updateSortUI() {
+  var buttons = document.querySelectorAll("[data-sort]");
+  buttons.forEach(function (el) {
+    if (el.tagName === "BUTTON") {
+      el.classList.toggle("active", el.getAttribute("data-sort") === state.sortKey);
+    }
+  });
+  document.querySelectorAll("[data-arrow]").forEach(function (el) {
+    var key = el.getAttribute("data-arrow");
+    el.textContent = (key === state.sortKey) ? (state.sortDir === 1 ? "▲" : "▼") : "";
+  });
+}
+
+/* ---------- Rendering ---------- */
+function renderStats() {
+  if (!state.coins.length) return;
+  var totalMcap = 0, sumChange = 0, changeCount = 0, gainers = 0, btcMcap = 0;
+  state.coins.forEach(function (c) {
+    if (c.market_cap) totalMcap += c.market_cap;
+    if (c.price_change_percentage_24h != null) {
+      sumChange += c.price_change_percentage_24h;
+      changeCount++;
+      if (c.price_change_percentage_24h > 0) gainers++;
+    }
+    if ((c.symbol || "").toLowerCase() === "btc" && c.market_cap) btcMcap = c.market_cap;
+  });
+  els.statMcap.textContent = formatMcap(totalMcap);
+  var avg = changeCount ? sumChange / changeCount : null;
+  els.statAvg.textContent = avg == null ? "—" : formatChange(avg);
+  els.statAvg.style.color = avg == null ? "" : (avg >= 0 ? "var(--green)" : "var(--red)");
+  els.statGainers.textContent = gainers + " / " + state.coins.length;
+  els.statBtc.textContent = totalMcap ? (btcMcap / totalMcap * 100).toFixed(1) + "%" : "—";
+}
+
+function render() {
+  updateSortUI();
+  var list = visibleCoins();
+  els.resultCount.innerHTML = "Showing <strong>" + list.length + "</strong> of <strong>" +
+    state.coins.length + "</strong> coins" +
+    (state.query.trim() ? " matching “" + escapeHtml(state.query.trim()) + "”" : "");
+
+  if (!state.hasLoadedOnce) return; // skeleton / loading state owns the area
+
+  if (state.coins.length && list.length === 0) {
+    els.body.innerHTML = "";
+    els.stateArea.innerHTML =
+      '<div class="empty"><h2>No coins match your search</h2>' +
+      "<p>Try a different name or symbol — for example “bit”, “eth”, or “sol”.</p>" +
+      '<button type="button" id="clearSearchBtn">Clear search</button></div>';
+    var clearBtn = document.getElementById("clearSearchBtn");
+    if (clearBtn) clearBtn.addEventListener("click", function () {
+      state.query = ""; els.search.value = ""; render();
+    });
+    return;
+  }
+
+  els.stateArea.innerHTML = "";
+  var html = "";
+  list.forEach(function (c) {
+    var change = c.price_change_percentage_24h;
+    var changeClass = change == null ? "flat" : (change > 0 ? "up" : (change < 0 ? "down" : "flat"));
+    var changeArrow = change == null ? "" : (change > 0 ? "▲ " : (change < 0 ? "▼ " : ""));
+    var prices = (c.sparkline_in_7d && c.sparkline_in_7d.price) ? c.sparkline_in_7d.price : [];
+    var d7 = sevenDayChange(prices);
+    var trendUp = d7 == null ? (change != null && change >= 0) : d7 >= 0;
+
+    html += "<tr>" +
+      '<td class="cell-rank"><span class="rank">' + (c.market_cap_rank != null ? c.market_cap_rank : "—") + "</span></td>" +
+      '<td class="cell-coin"><div class="coin">' +
+        (c.image ? '<img src="' + escapeHtml(c.image) + '" alt="" width="30" height="30" loading="lazy">' : "") +
+        '<div><div class="name">' + escapeHtml(c.name) + '</div>' +
+        '<div class="symbol">' + escapeHtml(c.symbol) + "</div></div></div></td>" +
+      '<td class="num cell-price"><span class="price">' + formatPrice(c.current_price) + "</span></td>" +
+      '<td class="num cell-change"><span class="change ' + changeClass + '">' + changeArrow + formatChange(change) + "</span></td>" +
+      '<td class="num cell-mcap"><span class="mcap">' + formatMcap(c.market_cap) + "</span></td>" +
+      '<td class="num cell-spark"><div class="spark-wrap">' +
+        '<canvas class="spark" width="120" height="36" style="width:120px;height:36px" ' +
+          'data-spark="' + escapeHtml(c.id || "") + '" aria-label="7-day price sparkline for ' + escapeHtml(c.name) + '"></canvas>' +
+        '<span class="spark-label">7d ' + (d7 == null ? "—" : formatChange(d7)) + "</span>" +
+      "</div></td>" +
+    "</tr>";
+  });
+  els.body.innerHTML = html;
+
+  // Draw sparklines after layout so canvas sizes are real
+  var byId = {};
+  state.coins.forEach(function (c) { byId[c.id] = c; });
+  els.body.querySelectorAll("canvas[data-spark]").forEach(function (canvas) {
+    var coin = byId[canvas.getAttribute("data-spark")];
+    if (!coin) return;
+    var prices = (coin.sparkline_in_7d && coin.sparkline_in_7d.price) ? coin.sparkline_in_7d.price : [];
+    var d7 = sevenDayChange(prices);
+    var trendUp = d7 == null ? (coin.price_change_percentage_24h != null && coin.price_change_percentage_24h >= 0) : d7 >= 0;
+    drawSparkline(canvas, prices, trendUp);
+  });
+}
+
+function renderSkeleton() {
+  var rows = "";
+  for (var i = 0; i < 8; i++) {
+    rows += '<tr class="skeleton-row"><td><div class="sk" style="width:22px"></div></td>' +
+      '<td><div class="sk" style="width:150px"></div></td>' +
+      '<td><div class="sk" style="width:90px;margin-left:auto"></div></td>' +
+      '<td><div class="sk" style="width:70px;margin-left:auto"></div></td>' +
+      '<td><div class="sk" style="width:90px;margin-left:auto"></div></td>' +
+      '<td><div class="sk" style="width:120px;height:36px;margin-left:auto"></div></td></tr>';
+  }
+  els.body.innerHTML = rows;
+  els.stateArea.innerHTML =
+    '<div class="loading-note"><div class="spinner" aria-hidden="true"></div>' +
+    "<h2>Loading market data…</h2><p>Fetching the top 25 coins from CoinGecko.</p></div>";
+}
+
+function renderFatalError(message) {
+  els.body.innerHTML = "";
+  els.stateArea.innerHTML =
+    '<div class="empty"><h2>Couldn’t load market data</h2><p>' + escapeHtml(message) + "</p>" +
+    '<button type="button" class="primary" id="fatalRetryBtn">Try again</button></div>';
+  var btn = document.getElementById("fatalRetryBtn");
+  if (btn) btn.addEventListener("click", function () { fetchCoins(true); });
+}
+
+/* ---------- Banner / status ---------- */
+function showBanner(html, isError) {
+  els.bannerText.innerHTML = html;
+  els.banner.classList.add("show");
+  els.banner.classList.toggle("error", !!isError);
+}
+function hideBanner() { els.banner.classList.remove("show"); }
+
+function setLiveStatus(mode, text) {
+  els.liveDot.className = "live-dot" + (mode === "paused" ? " paused" : mode === "error" ? " error" : "");
+  els.liveMeta.innerHTML = text;
+}
+
+function updateCountdownUI() {
+  if (document.hidden) {
+    els.countdown.innerHTML = "⏸ paused (tab hidden)";
+  } else if (state.fetching) {
+    els.countdown.innerHTML = '<span class="updating">Updating…</span>';
+  } else {
+    els.countdown.innerHTML = "Next refresh in <b>" + state.countdown + "s</b>";
+  }
+}
+
+/* ---------- Fetching ---------- */
+function fetchCoins(manual) {
+  if (state.fetching) return;
+  state.fetching = true;
+  els.refreshBtn.disabled = true;
+  els.refreshBtn.textContent = "↻ Refreshing…";
+  if (!state.hasLoadedOnce) renderSkeleton();
+  updateCountdownUI();
+
+  fetch(API_URL, { headers: { "Accept": "application/json" } })
+    .then(function (res) {
+      if (res.status === 429) {
+        var rateErr = new Error("CoinGecko rate limit reached (HTTP 429). The free public API allows only a limited number of requests per minute — please wait a moment, then retry.");
+        rateErr.isRateLimit = true;
+        throw rateErr;
+      }
+      if (!res.ok) throw new Error("CoinGecko request failed (HTTP " + res.status + ").");
+      return res.json();
+    })
+    .then(function (data) {
+      if (!Array.isArray(data) || data.length === 0) {
+        throw new Error("CoinGecko returned no market data.");
+      }
+      state.coins = data;               // keep as last good data
+      state.lastUpdated = new Date();
+      state.hasLoadedOnce = true;
+      state.countdown = REFRESH_SECONDS;
+      hideBanner();
+      renderStats();
+      render();
+      setLiveStatus("live", "Live · Last updated <strong>" + formatTime(state.lastUpdated) + "</strong>");
+    })
+    .catch(function (err) {
+      var msg = err && err.message ? err.message : "Network error — check your connection and try again.";
+      if (state.coins.length) {
+        // Keep last good data visible; warn, don't blank the table
+        showBanner("<strong>Refresh failed.</strong> " + escapeHtml(msg) +
+          " Showing the last good data from <strong>" +
+          (state.lastUpdated ? formatTime(state.lastUpdated) : "earlier") + "</strong>.",
+          !!(err && err.isRateLimit));
+        setLiveStatus("error", "Refresh failed · Last good data <strong>" +
+          (state.lastUpdated ? formatTime(state.lastUpdated) : "—") + "</strong>");
+        state.countdown = REFRESH_SECONDS; // back off a full cycle before auto-retry
+      } else {
+        showBanner("<strong>Couldn’t load market data.</strong> " + escapeHtml(msg), true);
+        setLiveStatus("error", "Unable to load data");
+        renderFatalError(msg);
+        state.countdown = REFRESH_SECONDS;
+      }
+    })
+    .then(function () {
+      state.fetching = false;
+      els.refreshBtn.disabled = false;
+      els.refreshBtn.textContent = "↻ Refresh now";
+      updateCountdownUI();
+    });
+}
+
+/* ---------- Auto-refresh timer (pauses when tab hidden) ---------- */
+function tick() {
+  if (document.hidden) { updateCountdownUI(); return; } // polite: no polling in background
+  if (state.fetching) { updateCountdownUI(); return; }
+  state.countdown -= 1;
+  if (state.countdown <= 0) {
+    state.countdown = REFRESH_SECONDS;
+    fetchCoins(false);
+  }
+  updateCountdownUI();
+}
+
+function startTimer() {
+  stopTimer();
+  state.timer = window.setInterval(tick, 1000);
+}
+function stopTimer() {
+  if (state.timer) { window.clearInterval(state.timer); state.timer = null; }
+}
+
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden) {
+    setLiveStatus("paused", state.lastUpdated
+      ? "Paused (tab hidden) · Last updated <strong>" + formatTime(state.lastUpdated) + "</strong>"
+      : "Paused (tab hidden)");
+    updateCountdownUI();
+  } else {
+    // Resume: refresh immediately if the data is older than one cycle
+    if (state.lastUpdated && (Date.now() - state.lastUpdated.getTime() >= REFRESH_SECONDS * 1000)) {
+      fetchCoins(false);
+    } else if (state.lastUpdated) {
+      setLiveStatus("live", "Live · Last updated <strong>" + formatTime(state.lastUpdated) + "</strong>");
+    }
+    updateCountdownUI();
+  }
+});
+
+/* ---------- Events ---------- */
+els.search.addEventListener("input", function () {
+  state.query = els.search.value;
+  render();
+});
+
+document.querySelectorAll("[data-sort]").forEach(function (el) {
+  el.addEventListener("click", function () { setSort(el.getAttribute("data-sort")); });
+});
+
+els.refreshBtn.addEventListener("click", function () { fetchCoins(true); });
+els.retryBtn.addEventListener("click", function () { hideBanner(); fetchCoins(true); });
+els.dismissBtn.addEventListener("click", hideBanner);
+
+// Redraw sparklines on resize (debounced) so they stay crisp
+var resizeTimer = null;
+window.addEventListener("resize", function () {
+  window.clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(function () { if (state.hasLoadedOnce) render(); }, 200);
+});
+
+/* ---------- Boot ---------- */
+renderSkeleton();
+startTimer();
+fetchCoins(false);
+</script>
+</body>
+</html>
