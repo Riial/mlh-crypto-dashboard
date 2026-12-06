@@ -100,3 +100,7 @@ Because everything lives in one static HTML file, any static host works the same
 MIT — see [LICENSE](LICENSE). Copyright © 2026 Fahri / riial.
 
 Market data is provided by CoinGecko; this project is not affiliated with CoinGecko. Prices shown are for information only and are not financial advice.
+
+## Live demo
+
+https://cdn.statically.io/gh/Riial/mlh-crypto-dashboard/main/index.html
